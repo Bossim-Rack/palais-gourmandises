@@ -1,4 +1,4 @@
-// Adresse du serveur Apps Script (remplie automatiquement par « npm run serveur:publier »).
+// Adresse du serveur (« npm run basculer » pour Cloudflare, « npm run basculer -- google » pour revenir à Google).
 window.CONFIG = {
-  api: 'https://script.google.com/macros/s/AKfycbz7c4NXcpRbKINqW868sO_jpYaKRSPEQPudiZyZd-e0dygWvG4TNj4Yyas-KSWXSqgt/exec'
+  api: 'https://tavernes.faillaise.workers.dev/confiserie'
 };
