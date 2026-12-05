@@ -1,0 +1,14 @@
+# Worker « tavernes » : un seul serveur pour toutes les applis de la famille taverne.
+# Chaque appli a son adresse (https://tavernes.<sous-domaine>.workers.dev/<appli>) et ses tables dans la base « tavernes ».
+name = "tavernes"
+main = "dist/worker.js"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tavernes"
+database_id = "66d7e1e7-f499-4d79-9340-dbc6cfaa005e"
+
+[triggers]
+crons = ["0 5 * * 1"]

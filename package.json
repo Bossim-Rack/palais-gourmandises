@@ -1,0 +1,27 @@
+{
+  "name": "palais-gourmandises",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Palais des gourmandises : site sur GitHub Pages (docs/) + serveur Cloudflare « tavernes » (api/, base D1 partagée par la famille taverne) ; ancien serveur Google Apps Script (serveur/)",
+  "type": "module",
+  "scripts": {
+    "apercu": "node outils/apercu-cf.mjs",
+    "apercu:google": "node outils/apercu.mjs",
+    "api:construire": "node outils/construire-api.mjs",
+    "api:importer": "node outils/importer-d1.mjs",
+    "api:publier": "node outils/publier-api.mjs",
+    "basculer": "node outils/basculer.mjs",
+    "site:publier": "node outils/publier-site.mjs",
+    "connexion": "clasp login",
+    "serveur:envoyer": "clasp push -f",
+    "serveur:publier": "node outils/publier-serveur.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "2.4.2",
+    "wrangler": "^4.171.0",
+    "xlsx": "0.18.5"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

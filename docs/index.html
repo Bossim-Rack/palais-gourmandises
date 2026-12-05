@@ -1,0 +1,47 @@
+<!DOCTYPE html><!-- Style confiserie --> 
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palais des gourmandises</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Fredoka:wght@500;600&family=Nunito:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="loading" id="loading"></div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="seal">P</div>
+      <div><h1>Palais des<br>gourmandises</h1><div class="date" id="tdate"></div></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="who">
+      <label>Connecté</label>
+      <div class="moi" id="moi"></div>
+      <div class="btns"><button class="btn ghost" onclick="monMdp()">Mot de passe</button><button class="btn ghost" onclick="seDeconnecter()">Quitter</button></div>
+    </div>
+    <a class="dblink" id="dblink" target="_blank" rel="noopener">Ouvrir le grand livre (Sheets)</a>
+  </aside>
+  <main class="main"><div class="scroll" id="view"><div class="splash"><div><div class="seal" style="margin:0 auto 12px">P</div>Ouverture du registre…</div></div></div></main>
+</div>
+<div class="login" id="login">
+  <form class="login-card" id="login-form" autocomplete="on">
+    <div class="seal">P</div>
+    <h1>Palais des gourmandises</h1>
+    <div class="muted small">Choisis ton compte et entre ton mot de passe</div>
+    <div class="field"><label for="l-nom">Compte</label><select id="l-nom" name="username" required><option value="">Chargement…</option></select></div>
+    <div class="field"><label for="l-mdp">Mot de passe</label><input id="l-mdp" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="btn gold" type="submit" id="l-btn">Entrer dans la boutique</button>
+    <div class="login-err" id="l-err"></div>
+  </form>
+</div>
+<div class="veil" id="veil"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="serveur.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

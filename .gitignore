@@ -1,0 +1,9 @@
+node_modules/
+.apercu/
+.DS_Store
+api/dist/
+api/import.sql
+.apercu-cf/
+.wrangler/
+api/.wrangler/
+*.xlsx
