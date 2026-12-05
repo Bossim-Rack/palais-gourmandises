@@ -25,10 +25,12 @@ const versJson = v => (v instanceof Date ? { $d: v.getTime() } : v === undefined
 const depuisJson = v => (v && typeof v === 'object' && '$d' in v ? new Date(v.$d) : v);
 
 // ---------- dates ----------
+const FORMATS = {};   // un Intl.DateTimeFormat par fuseau (en créer un à chaque date coûte cher)
 function morceaux(d, tz) {
+  const z = tz || FUSEAU;
+  const f = FORMATS[z] || (FORMATS[z] = new Intl.DateTimeFormat('fr-FR', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }));
   const p = {};
-  new Intl.DateTimeFormat('fr-FR', { timeZone: tz || FUSEAU, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-    .formatToParts(d).forEach(x => { p[x.type] = x.value; });
+  f.formatToParts(d).forEach(x => { p[x.type] = x.value; });
   return p;
 }
 function formatDate(d, tz, f) {
@@ -106,7 +108,12 @@ function services(appli, etat) {
   const maintenant = () => Date.now();
   const cacheSvc = {
     get: k => { const e = cache[k]; return e && e.fin > maintenant() ? e.v : null; },
-    put(k, v, s = 600) { cache[k] = { v: String(v), fin: maintenant() + Math.min(21600, s) * 1000 }; etat.cacheModif[k] = true; },
+    put(k, v, s = 600) {
+      const duree = Math.min(21600, s) * 1000, e = cache[k];
+      // même valeur encore valable plus de la moitié de la durée (ex. session prolongée à chaque action) : inutile de réécrire
+      if (e && e.v === String(v) && e.fin - maintenant() > duree / 2) return;
+      cache[k] = { v: String(v), fin: maintenant() + duree }; etat.cacheModif[k] = true;
+    },
     remove(k) { delete cache[k]; etat.cacheModif[k] = true; },
     getAll: ks => { const o = {}; ks.forEach(k => { const v = cacheSvc.get(k); if (v != null) o[k] = v; }); return o; },
     putAll(o, s) { Object.keys(o).forEach(k => cacheSvc.put(k, o[k], s)); }
@@ -173,7 +180,7 @@ async function charger(db, appli) {
   ]);
   const etat = { feuilles: {}, maxPos: {}, props: {}, cache: {}, supprimees: [], renommees: [], propsModif: {}, cacheModif: {} };
   (l.results || []).forEach(r => {
-    (etat.feuilles[r.feuille] = etat.feuilles[r.feuille] || []).push({ rid: r.rid, pos: r.pos, v: JSON.parse(r.v), modif: false });
+    (etat.feuilles[r.feuille] = etat.feuilles[r.feuille] || []).push({ rid: r.rid, pos: r.pos, v: JSON.parse(r.v), orig: r.v, nom: r.feuille, modif: false });
     etat.maxPos[r.feuille] = Math.max(etat.maxPos[r.feuille] || 0, r.pos);
   });
   (p.results || []).forEach(r => { etat.props[r.k] = r.v; });
@@ -188,7 +195,11 @@ async function enregistrer(db, appli, etat) {
     let pos = etat.maxPos[nom] || 0;
     etat.feuilles[nom].forEach(l => {
       if (!l.modif) return;
-      if (l.rid) { if (vide(l.v)) suppr.push(l.rid); else maj.push({ r: l.rid, f: nom, v: JSON.stringify(l.v) }); }
+      if (l.rid) {
+        if (vide(l.v)) { suppr.push(l.rid); return; }
+        const v = JSON.stringify(l.v);
+        if (v !== l.orig || nom !== l.nom) maj.push({ r: l.rid, f: nom, v });   // ligne réécrite à l'identique : rien à envoyer
+      }
       else if (!vide(l.v)) ajouts.push({ f: nom, p: ++pos, v: JSON.stringify(l.v) });
     });
   });
@@ -217,12 +228,17 @@ async function enregistrer(db, appli, etat) {
 async function executer(env, appli, travail) {
   const fabrique = APPLIS[appli];
   if (!fabrique) throw new Error('Appli inconnue : ' + appli);
+  const t0 = Date.now();
   const etat = await charger(env.DB, appli);
+  const t1 = Date.now();
   const code = fabrique(services(appli, etat));
   const resultat = travail(code);
+  const t2 = Date.now();
   await enregistrer(env.DB, appli, etat);
+  MESURE = 'lecture;dur=' + (t1 - t0) + ', calcul;dur=' + (t2 - t1) + ', ecriture;dur=' + (Date.now() - t2);
   return resultat;
 }
+let MESURE = '';
 const json = (o, statut) => new Response(JSON.stringify(o), { status: statut || 200, headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, ENTETES) });
 
 export default {
@@ -235,7 +251,7 @@ export default {
       if (req.method === 'GET') return json(JSON.parse((await executer(env, appli, c => c.doGet({ parameter: {} }))).texte));
       const corps = await req.text();
       const sortie = await executer(env, appli, c => c.doPost({ postData: { contents: corps, type: 'application/json' }, parameter: {} }));
-      return new Response(sortie.texte, { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, ENTETES) });
+      return new Response(sortie.texte, { headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Server-Timing': MESURE }, ENTETES) });
     } catch (e) {
       return json({ ok: false, erreur: String(e && e.message || e) });
     }

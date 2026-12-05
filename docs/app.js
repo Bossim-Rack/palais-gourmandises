@@ -1078,9 +1078,9 @@ function vCompagnons() {
 }
 /* Rôles : le gestionnaire gère tout ; l'intendant gère les comptes qui ne sont ni gestionnaire ni intendant. */
 function estCadre() { return !!(S.moi.gestion || S.moi.intendant); }
-function peutGerer(e) { return !!(S.moi.gestion || (S.moi.intendant && !/gestion|intendan/i.test(String(e.role || '')))); }
+function peutGerer(e) { return !!(S.moi.gestion || (S.moi.intendant && !/gestion|directeur|directrice|intendan/i.test(String(e.role || '')))); }
 function optionsRoles() {
-  return (S.moi.gestion ? ['Employé', 'Apprenti', 'Coursier', 'Intendant', 'Gestionnaire'] : ['Employé', 'Apprenti', 'Coursier'])
+  return (S.moi.gestion ? ['Employé', 'Apprenti', 'Coursier', 'Intendant', 'Gestionnaire', 'Directeur', 'Directrice'] : ['Employé', 'Apprenti', 'Coursier'])
     .map(function (r) { return '<option value="' + r + '">'; }).join('');
 }
 function editEmp(id) {

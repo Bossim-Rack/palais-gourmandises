@@ -210,7 +210,8 @@ const API_ = {
 };
 
 function norm_(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase(); }
-function estGestion_(role) { return /gestion/i.test(String(role || '')); }
+/** Gestionnaire : « Gestionnaire », ou « Directeur / Directrice » (même pouvoir). */
+function estGestion_(role) { return /gestion|directeur|directrice/i.test(String(role || '')); }
 function estIntendant_(role) { return /intendan/i.test(String(role || '')); }
 /** Rôle « encadrant » : gestionnaire ou intendant. */
 function estCadre_(role) { return estGestion_(role) || estIntendant_(role); }
@@ -323,6 +324,7 @@ function ensureFeuilles_(ss) {
 
 function api(jeton, action, args) {
   ensureFeuilles_(db_());
+  purgerHistorique_();
   MOI_ = session_(jeton);
   const fn = API_[action];
   if (!fn) throw new Error('Action inconnue : ' + action);
@@ -927,6 +929,58 @@ function ecrirePaliers_(ss, produitId, liste) {
   const garde = readTable_(ss, 'Paliers').filter(function (p) { return p.produitId !== produitId; });
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, SCHEMA.Paliers.length).clearContent();
   appendRows_(ss, 'Paliers', garde.concat(propres.sort(function (a, b) { return a.qteMin - b.qteMin; })));
+}
+
+/* ───────────────────────── Historique : 4 semaines au maximum ───────────────────────── */
+
+const SEMAINES_HISTORIQUE = 4;
+/** Remplace le contenu d'un onglet (hors en-tête) par ces lignes. */
+function reecrire_(ss, name, rows) {
+  const sh = ss.getSheetByName(name);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, SCHEMA[name].length).clearContent();
+  appendRows_(ss, name, rows);
+}
+/**
+ * Une fois par semaine : efface ce qui date d'avant les 4 dernières semaines (semaine en cours comprise) —
+ * registre, dépenses, bilans, missives traitées, contrats terminés ou refusés, onglets « Sauvegarde ».
+ * Les réserves ne bougent pas : l'effet des lignes effacées sur le stock est reporté dans le « stock initial » des articles.
+ * Les lignes du registre liées à un contrat encore en cours sont gardées (pour ne pas fausser les quantités livrées).
+ */
+function purgerHistorique_() {
+  const debut = lundi_(-(SEMAINES_HISTORIQUE - 1));
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('PURGE_HISTORIQUE') === debut) return;
+  withLock_(function () {
+    const ss = db_();
+    const t = readAll_(ss);
+    const vieux = function (d) { const j = String(d || '').slice(0, 10); return /^\d{4}-\d\d-\d\d$/.test(j) && j < debut; };
+    const fini = function (c) { return c.statut === 'Terminé' || c.statut === 'Refusé'; };
+    const contrats = t.Contrats.filter(function (c) { return !(fini(c) && vieux(c.date)); });
+    const enCours = {}; contrats.forEach(function (c) { if (!fini(c)) enCours[c.id] = true; });
+    const ops = t.Operations.filter(function (o) { return !vieux(o.date) || (o.contratId && enCours[o.contratId]); });
+    const deps = t.Depenses.filter(function (d) { return !vieux(d.date); });
+    const bilans = t.Bilans.filter(function (b) { return !vieux(b.fin); });
+    const missives = t.Missives.filter(function (m) { return !(vieux(m.date) && m.statut === 'Traité'); });
+    let n = 0;
+    if (ops.length < t.Operations.length) {
+      // report des stocks : stock calculé avec tout le registre − stock calculé avec ce qui reste
+      const avant = {}, apres = {};
+      compute_(t).articles.forEach(function (a) { avant[a.id] = a.stock; });
+      compute_(Object.assign({}, t, { Operations: ops })).articles.forEach(function (a) { apres[a.id] = a.stock; });
+      t.Articles.forEach(function (a) {
+        const d = round2_((avant[a.id] || 0) - (apres[a.id] || 0));
+        if (d) { a.stockInitial = round2_(num_(a.stockInitial) + d); upsert_(ss, 'Articles', a); }
+      });
+      reecrire_(ss, 'Operations', ops); n += t.Operations.length - ops.length;
+    }
+    if (deps.length < t.Depenses.length) { reecrire_(ss, 'Depenses', deps); n += t.Depenses.length - deps.length; }
+    if (bilans.length < t.Bilans.length) { reecrire_(ss, 'Bilans', bilans); n += t.Bilans.length - bilans.length; }
+    if (missives.length < t.Missives.length) { reecrire_(ss, 'Missives', missives); n += t.Missives.length - missives.length; }
+    if (contrats.length < t.Contrats.length) { reecrire_(ss, 'Contrats', contrats); n += t.Contrats.length - contrats.length; }
+    ss.getSheets().forEach(function (sh) { if (/^Sauvegarde/i.test(sh.getName())) { ss.deleteSheet(sh); n++; } });
+    props.setProperty('PURGE_HISTORIQUE', debut);
+    if (n) Logger.log('Historique : ' + n + ' élément(s) d\'avant le ' + debut + ' effacé(s).');
+  });
 }
 
 /* ───────────────────────── Menus (plusieurs confiseries vendues ensemble, à un prix choisi) ───────────────────────── */
