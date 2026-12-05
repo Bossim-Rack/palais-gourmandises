@@ -7,3 +7,4 @@ api/import.sql
 .wrangler/
 api/.wrangler/
 *.xlsx
+_ancien/depot-serveur.git/
